@@ -6,6 +6,7 @@ from kvstore import CommandError, Database
 
 
 def main() -> int:
+    sys.stdout.reconfigure(line_buffering=True)
     try:
         database = Database("data.db")
     except (OSError, ValueError) as error:
