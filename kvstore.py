@@ -5,8 +5,9 @@ import json
 import os
 import shlex
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, List, Optional, Sequence, Tuple
+from typing import Any, Optional
 
 
 class CommandError(Exception):
@@ -26,19 +27,19 @@ class Database:
 
     def __init__(self, path: str = "data.db") -> None:
         self.path = path
-        self.entries: List[Entry] = []
-        self._transaction_entries: Optional[List[Entry]] = None
-        self._pending_events: List[list] = []
+        self.entries: list[Entry] = []
+        self._transaction_entries: Optional[list[Entry]] = None
+        self._pending_events: list[list] = []
         self._replay()
         with open(self.path, "a", encoding="utf-8"):
             pass
 
-    def execute(self, line: str) -> Optional[List[str]]:
+    def execute(self, line: str) -> Optional[list[str]]:
         """Execute one CLI line and return output lines, or None for EXIT."""
         try:
             parts = shlex.split(line)
         except ValueError as error:
-            raise CommandError("invalid quoting: {}".format(error))
+            raise CommandError(f"invalid quoting: {error}")
         if not parts:
             return []
 
@@ -88,9 +89,7 @@ class Database:
         if command == "EXISTS":
             self._require_count(args, 1)
             return [
-                "1"
-                if self._find(self._active_entries(), args[0]) is not None
-                else "0"
+                "1" if self._find(self._active_entries(), args[0]) is not None else "0"
             ]
         if command == "MSET":
             if len(args) < 2 or len(args) % 2:
@@ -155,7 +154,7 @@ class Database:
             self._ensure_kind(entry, "hash", args[0])
             if entry is None:
                 return []
-            return ["{} {}".format(field, value) for field, value in entry.value]
+            return [f"{field} {value}" for field, value in entry.value]
         if command in ("LPUSH", "RPUSH"):
             self._require_count(args, 2)
             entry = self._find(self._active_entries(), args[0])
@@ -196,9 +195,9 @@ class Database:
             self._require_count(args, 0)
             self._record(["FLUSHDB"])
             return ["OK"]
-        raise CommandError("unknown command: {}".format(parts[0]))
+        raise CommandError(f"unknown command: {parts[0]}")
 
-    def _active_entries(self) -> List[Entry]:
+    def _active_entries(self) -> list[Entry]:
         if self._transaction_entries is not None:
             return self._transaction_entries
         return self.entries
@@ -220,7 +219,7 @@ class Database:
     def _replay(self) -> None:
         if not os.path.exists(self.path):
             return
-        with open(self.path, "r", encoding="utf-8") as journal:
+        with open(self.path, encoding="utf-8") as journal:
             lines = journal.readlines()
         for index, line in enumerate(lines):
             try:
@@ -228,11 +227,11 @@ class Database:
             except json.JSONDecodeError:
                 if index == len(lines) - 1 and not line.endswith("\n"):
                     break
-                raise ValueError("invalid journal record on line {}".format(index + 1))
+                raise ValueError(f"invalid journal record on line {index + 1}")
             self._apply_event(event, self.entries)
 
     @classmethod
-    def _apply_event(cls, event: list, entries: List[Entry]) -> None:
+    def _apply_event(cls, event: list, entries: list[Entry]) -> None:
         if not isinstance(event, list) or not event:
             raise ValueError("invalid journal event")
         if event[0] == "BATCH":
@@ -244,7 +243,7 @@ class Database:
         cls._apply(event, entries)
 
     @classmethod
-    def _apply(cls, event: list, entries: List[Entry]) -> None:
+    def _apply(cls, event: list, entries: list[Entry]) -> None:
         operation = event[0]
         if operation == "SET":
             cls._put(entries, Entry(event[1], "string", event[2]))
@@ -287,10 +286,10 @@ class Database:
         elif operation == "FLUSHDB":
             entries.clear()
         else:
-            raise ValueError("unknown journal operation: {}".format(operation))
+            raise ValueError(f"unknown journal operation: {operation}")
 
     @staticmethod
-    def _put(entries: List[Entry], new_entry: Entry) -> None:
+    def _put(entries: list[Entry], new_entry: Entry) -> None:
         existing = Database._find(entries, new_entry.key)
         if existing is None:
             entries.append(new_entry)
@@ -300,7 +299,7 @@ class Database:
         existing.expires_at = None
 
     @staticmethod
-    def _remove(entries: List[Entry], key: str) -> None:
+    def _remove(entries: list[Entry], key: str) -> None:
         entries[:] = [entry for entry in entries if entry.key != key]
 
     @staticmethod
@@ -315,25 +314,21 @@ class Database:
         return entry.expires_at is None or entry.expires_at > time.time()
 
     @staticmethod
-    def _hash_get(fields: List[list], field: str) -> Optional[str]:
+    def _hash_get(fields: list[list], field: str) -> Optional[str]:
         for existing_field, value in fields:
             if existing_field == field:
                 return value
         return None
 
     @staticmethod
-    def _ensure_kind(
-        entry: Optional[Entry], expected: str, key: str
-    ) -> None:
+    def _ensure_kind(entry: Optional[Entry], expected: str, key: str) -> None:
         if entry is not None and entry.kind != expected:
-            raise CommandError(
-                "wrong type for key {!r}: expected {}".format(key, expected)
-            )
+            raise CommandError(f"wrong type for key {key!r}: expected {expected}")
 
     @staticmethod
     def _require_count(args: Sequence[str], expected: int) -> None:
         if len(args) != expected:
-            raise CommandError("expected {} argument(s), got {}".format(expected, len(args)))
+            raise CommandError(f"expected {expected} argument(s), got {len(args)}")
 
     @staticmethod
     def _parse_index(value: str) -> int:
@@ -343,7 +338,7 @@ class Database:
             raise CommandError("list index must be an integer")
 
     @staticmethod
-    def _slice(values: List[str], start: int, stop: int) -> List[str]:
+    def _slice(values: list[str], start: int, stop: int) -> list[str]:
         length = len(values)
         if start < 0:
             start = max(0, length + start)

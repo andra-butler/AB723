@@ -57,11 +57,15 @@ class DatabaseTests(unittest.TestCase):
         self.database.execute("HSET profile name Ada")
         self.database.execute("HSET profile city Paris")
         self.assertEqual(self.database.execute("HGET profile name"), ["Ada"])
-        self.assertEqual(self.database.execute("HGETALL profile"), ["name Ada", "city Paris"])
+        self.assertEqual(
+            self.database.execute("HGETALL profile"), ["name Ada", "city Paris"]
+        )
 
         self.database.execute("LPUSH items first")
         self.database.execute("RPUSH items second")
-        self.assertEqual(self.database.execute("LRANGE items 0 -1"), ["first", "second"])
+        self.assertEqual(
+            self.database.execute("LRANGE items 0 -1"), ["first", "second"]
+        )
         self.assertEqual(self.database.execute("LPOP items"), ["first"])
         self.assertEqual(self.database.execute("INCR count"), ["1"])
         self.assertEqual(self.database.execute("DECR count"), ["0"])
@@ -74,9 +78,10 @@ class DatabaseTests(unittest.TestCase):
     def test_invalid_operation_does_not_write(self):
         with self.assertRaises(CommandError):
             self.database.execute("MSET key")
+        self.database.execute("SET not-a-number abc")
         with self.assertRaises(CommandError):
             self.database.execute("INCR not-a-number")
-        self.assertEqual(self.database.execute("GET not-a-number"), [""])
+        self.assertEqual(self.database.execute("GET not-a-number"), ["abc"])
 
 
 if __name__ == "__main__":
