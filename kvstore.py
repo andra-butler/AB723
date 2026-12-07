@@ -199,8 +199,11 @@ class Database:
 
     def _active_entries(self) -> list[Entry]:
         if self._transaction_entries is not None:
-            return self._transaction_entries
-        return self.entries
+            entries = self._transaction_entries
+        else:
+            entries = self.entries
+        entries[:] = [entry for entry in entries if self._is_live(entry)]
+        return entries
 
     def _record(self, event: list) -> None:
         if self._transaction_entries is not None:

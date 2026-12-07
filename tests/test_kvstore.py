@@ -83,6 +83,33 @@ class DatabaseTests(unittest.TestCase):
             self.database.execute("INCR not-a-number")
         self.assertEqual(self.database.execute("GET not-a-number"), ["abc"])
 
+    def test_expiration_and_overwrite_behavior(self):
+        self.database.execute("SET expiring value")
+        self.database.execute("EXPIRE expiring 1")
+        time.sleep(1.05)
+        self.assertEqual(self.database.execute("EXISTS expiring"), ["0"])
+        self.database.execute("SET expiring replacement")
+        self.assertEqual(self.database.execute("TTL expiring"), ["-1"])
+        self.assertEqual(self.database.execute("GET expiring"), ["replacement"])
+
+    def test_wrong_type_operations_leave_data_unchanged(self):
+        self.database.execute("SET value text")
+        with self.assertRaises(CommandError):
+            self.database.execute("HSET value field data")
+        with self.assertRaises(CommandError):
+            self.database.execute("LPUSH value item")
+        self.assertEqual(self.database.execute("GET value"), ["text"])
+
+    def test_negative_list_indexes_and_empty_list_get(self):
+        self.database.execute("RPUSH items a")
+        self.database.execute("RPUSH items b")
+        self.database.execute("RPUSH items c")
+        self.assertEqual(
+            self.database.execute("LRANGE items -2 -1"), ["b", "c"]
+        )
+        self.assertEqual(self.database.execute("LRANGE items 20 30"), [])
+        self.assertEqual(self.database.execute("LPOP missing"), [""])
+
 
 if __name__ == "__main__":
     unittest.main()
